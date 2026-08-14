@@ -11,8 +11,9 @@ interface ProfileFormProps {
   };
 }
 
-export default function ProfileForm({ profile }: ProfileFormProps) {
-
+export default function ProfileForm({
+  profile,
+}: ProfileFormProps) {
   const [membership, setMembership] = useState(
     profile?.membership ?? ""
   );
@@ -33,26 +34,23 @@ export default function ProfileForm({ profile }: ProfileFormProps) {
 
   const isUpdate = Boolean(
     profile?.membership ||
-    profile?.goal ||
-    profile?.level ||
-    profile?.preference
+      profile?.goal ||
+      profile?.level ||
+      profile?.preference
   );
-
 
   async function handleSubmit(
     e: React.FormEvent<HTMLFormElement>
   ) {
-
     e.preventDefault();
 
     setMessage("Saving changes...");
 
-
     try {
-
       const response = await fetch("/api/profile", {
-
         method: "POST",
+
+        credentials: "include",
 
         headers: {
           "Content-Type": "application/json",
@@ -64,67 +62,52 @@ export default function ProfileForm({ profile }: ProfileFormProps) {
           level,
           preference,
         }),
-
       });
 
+      const text = await response.text();
 
+      console.log("API status:", response.status);
+      console.log("API response:", text);
 
-      if (response.ok) {
-
-        setMessage(
-          "Profile updated successfully ✅"
-        );
-
-      } else {
-
-        setMessage(
-          "Failed to update profile ❌"
-        );
-
+      if (!response.ok) {
+        setMessage("Failed to save profile ❌");
+        return;
       }
 
+      setMessage("Profile saved successfully ✅");
+
+      // Refresh the Server Component so the dashboard
+      // immediately displays the new Prisma data.
+      window.location.reload();
 
     } catch (error) {
-
-      console.error(error);
-
-      setMessage(
-        "Something went wrong ❌"
+      console.error(
+        "Profile request error:",
+        error
       );
 
+      setMessage("Something went wrong ❌");
     }
-
   }
 
-
-
   return (
-
     <div className="mt-10 bg-black/40 backdrop-blur-lg border border-red-500/20 rounded-3xl p-8">
-
-
       <h2 className="text-2xl font-bold mb-6">
-        🏋️ {isUpdate 
-          ? "Update Fitness Profile" 
+        🏋️{" "}
+        {isUpdate
+          ? "Update Fitness Profile"
           : "Create Fitness Profile"}
       </h2>
-
-
 
       <form
         onSubmit={handleSubmit}
         className="space-y-6"
       >
-
-
         {/* Membership */}
-
         <div>
-
           <label className="block text-gray-300 mb-2">
             Membership Plan
           </label>
-
 
           <select
             value={membership}
@@ -133,7 +116,6 @@ export default function ProfileForm({ profile }: ProfileFormProps) {
             }
             className="w-full bg-black border border-white/20 rounded-xl p-3"
           >
-
             <option value="">
               Select Membership
             </option>
@@ -149,22 +131,14 @@ export default function ProfileForm({ profile }: ProfileFormProps) {
             <option value="VIP">
               VIP Member
             </option>
-
           </select>
-
         </div>
 
-
-
-
         {/* Fitness Goal */}
-
         <div>
-
           <label className="block text-gray-300 mb-2">
             Fitness Goal
           </label>
-
 
           <select
             value={goal}
@@ -173,7 +147,6 @@ export default function ProfileForm({ profile }: ProfileFormProps) {
             }
             className="w-full bg-black border border-white/20 rounded-xl p-3"
           >
-
             <option value="">
               Select Goal
             </option>
@@ -189,22 +162,14 @@ export default function ProfileForm({ profile }: ProfileFormProps) {
             <option value="General Fitness">
               General Fitness
             </option>
-
           </select>
-
         </div>
 
-
-
-
         {/* Experience Level */}
-
         <div>
-
           <label className="block text-gray-300 mb-2">
             Experience Level
           </label>
-
 
           <select
             value={level}
@@ -213,7 +178,6 @@ export default function ProfileForm({ profile }: ProfileFormProps) {
             }
             className="w-full bg-black border border-white/20 rounded-xl p-3"
           >
-
             <option value="">
               Select Level
             </option>
@@ -229,22 +193,14 @@ export default function ProfileForm({ profile }: ProfileFormProps) {
             <option value="Advanced">
               Advanced
             </option>
-
           </select>
-
         </div>
 
-
-
-
         {/* Workout Preference */}
-
         <div>
-
           <label className="block text-gray-300 mb-2">
             Workout Preference
           </label>
-
 
           <select
             value={preference}
@@ -253,7 +209,6 @@ export default function ProfileForm({ profile }: ProfileFormProps) {
             }
             className="w-full bg-black border border-white/20 rounded-xl p-3"
           >
-
             <option value="">
               Select Workout Type
             </option>
@@ -273,43 +228,25 @@ export default function ProfileForm({ profile }: ProfileFormProps) {
             <option value="Yoga">
               Yoga
             </option>
-
           </select>
-
         </div>
 
-
-
-
         {/* Save Button */}
-
         <button
           type="submit"
           className="w-full bg-red-600 hover:bg-red-700 py-3 rounded-xl font-semibold transition"
         >
-
           {isUpdate
             ? "Update Profile"
             : "Create Profile"}
-
         </button>
 
-
-
-
         {message && (
-
           <p className="text-center text-red-300">
             {message}
           </p>
-
         )}
-
-
       </form>
-
-
     </div>
-
   );
 }

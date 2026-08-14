@@ -1,85 +1,130 @@
-import { auth, clerkClient } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
+import { auth, currentUser } from "@clerk/nextjs/server";
+import { prisma } from "@/lib/prisma";
 
-
-export async function POST(req: Request) {
-
+export async function GET() {
   try {
-
     const { userId } = await auth();
 
-
     if (!userId) {
-
       return NextResponse.json(
-        {
-          message: "Unauthorized"
-        },
-        {
-          status: 401
-        }
+        { success: false, error: "Unauthorized" },
+        { status: 401 }
       );
-
     }
 
+    const user = await prisma.user.findUnique({
+      where: {
+        clerkId: userId,
+      },
+      include: {
+        membership: true,
+      },
+    });
 
+    return NextResponse.json({
+      success: true,
+      user,
+    });
+  } catch (error) {
+    console.error("GET /api/profile error:", error);
 
-    const body = await req.json();
+    return NextResponse.json(
+      {
+        success: false,
+        error: "Database error",
+      },
+      { status: 500 }
+    );
+  }
+}
 
+export async function POST(request: Request) {
+  try {
+    const { userId } = await auth();
+
+    if (!userId) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
+    const clerkUser = await currentUser();
+
+    if (!clerkUser) {
+      return NextResponse.json(
+        { success: false, error: "Clerk user not found" },
+        { status: 404 }
+      );
+    }
+
+    const body = await request.json();
 
     const {
       membership,
       goal,
       level,
-      preference
+      preference,
     } = body;
 
+    const email =
+      clerkUser.emailAddresses[0]?.emailAddress ?? "";
 
+    const name =
+      `${clerkUser.firstName ?? ""} ${
+        clerkUser.lastName ?? ""
+      }`.trim() || "Member";
 
-    const client = await clerkClient();
+    const user = await prisma.user.upsert({
+      where: {
+        clerkId: userId,
+      },
+      update: {
+        name,
+        email,
+      },
+      create: {
+        clerkId: userId,
+        name,
+        email,
+      },
+    });
 
+    const savedMembership =
+      await prisma.membership.upsert({
+        where: {
+          userId: user.id,
+        },
+        update: {
+          plan: membership,
+          fitnessGoal: goal,
+          experienceLevel: level,
+          workoutPreference: preference,
+        },
+        create: {
+          userId: user.id,
+          plan: membership,
+          fitnessGoal: goal,
+          experienceLevel: level,
+          workoutPreference: preference,
+        },
+      });
 
-
-    await client.users.updateUserMetadata(
-      userId,
-      {
-        publicMetadata: {
-          membership,
-          goal,
-          level,
-          preference
-        }
-      }
-    );
-
-
+    return NextResponse.json({
+      success: true,
+      user,
+      membership: savedMembership,
+    });
+  } catch (error) {
+    console.error("POST /api/profile error:", error);
 
     return NextResponse.json(
       {
-        message: "Profile updated"
+        success: false,
+        error: "Failed to save profile",
       },
-      {
-        status: 200
-      }
+      { status: 500 }
     );
-
-
-  } catch(error) {
-
-
-    console.error(error);
-
-
-    return NextResponse.json(
-      {
-        message: "Server error"
-      },
-      {
-        status: 500
-      }
-    );
-
-
   }
-
 }
